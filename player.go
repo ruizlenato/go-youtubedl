@@ -92,19 +92,27 @@ func setCachedNSig(n string, nsig string) {
 }
 
 // NewPlayer fetches and prepares the current YouTube player scripts and metadata.
-func NewPlayer() (player *Player, err error) {
+func NewPlayer() (*Player, error) {
+	return newPlayerWithHTTPClient(&http.Client{})
+}
+
+func newPlayerWithHTTPClient(httpClient *http.Client) (player *Player, err error) {
+	if httpClient == nil {
+		httpClient = &http.Client{}
+	}
+
 	uri, err := url.Parse(URLs.YTBase)
 	if err != nil {
 		return
 	}
 
-	visitorData, err := getVisitorData()
+	visitorData, err := getVisitorData(httpClient)
 	if err != nil {
 		return
 	}
 
 	player = new(Player)
-	player.httpClient = &http.Client{}
+	player.httpClient = httpClient
 	player.visitorData = visitorData
 
 	uri.Path = path.Join(uri.Path, "/iframe_api")
@@ -130,7 +138,10 @@ func NewPlayer() (player *Player, err error) {
 
 	playerc, found := getCachedPlayer(playerID)
 	if found {
-		return playerc, nil
+		cloned := *playerc
+		cloned.httpClient = httpClient
+		cloned.visitorData = visitorData
+		return &cloned, nil
 	}
 
 	playerURI, err := url.Parse(URLs.YTBase)
@@ -198,6 +209,7 @@ func (p *Player) decipher(uri string, cipher string) (code string, err error) {
 		return
 	}
 
+	modified := false
 	if uri == "" && p.sigSC != "" && cipher != "" {
 		tmp := &url.URL{}
 		tmp.RawQuery = cipher
@@ -225,6 +237,7 @@ func (p *Player) decipher(uri string, cipher string) (code string, err error) {
 		}
 
 		parsedURI.RawQuery = query2.Encode()
+		modified = true
 	}
 	query := parsedURI.Query()
 
@@ -252,26 +265,39 @@ func (p *Player) decipher(uri string, cipher string) (code string, err error) {
 			setCachedNSig(n, nsig)
 		}
 
-		query.Set("n", nsig)
-
+		if nsig != "" && nsig != n {
+			query.Set("n", nsig)
+			modified = true
+		}
 	}
 
 	client := query.Get("c")
 	switch client {
 	case "WEB":
 		query.Set("cver", Clients["WEB"].Version)
+		modified = true
 	case "MWEB":
 		query.Set("cver", Clients["MWEB"].Version)
+		modified = true
 	case "WEB_REMIX":
 		query.Set("cver", Clients["YTMUSIC"].Version)
+		modified = true
 	case "WEB_KIDS":
 		query.Set("cver", Clients["WEB_KIDS"].Version)
+		modified = true
 	case "TVHTML5":
 		query.Set("cver", Clients["TV"].Version)
+		modified = true
 	case "TVHTML5_SIMPLY_EMBEDDED_PLAYER":
 		query.Set("cver", Clients["TV_EMBEDDED"].Version)
+		modified = true
 	case "WEB_EMBEDDED_PLAYER":
 		query.Set("cver", Clients["WEB_EMBEDDED"].Version)
+		modified = true
+	}
+
+	if !modified {
+		return uri, nil
 	}
 
 	parsedURI.RawQuery = query.Encode()

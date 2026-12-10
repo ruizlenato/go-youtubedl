@@ -105,9 +105,17 @@ func New(opts ...ClientOpts) (out *Client, err error) {
 
 	if optsMap.httpClient == nil {
 		optsMap.httpClient = &http.Client{}
+	} else if optsMap.httpClient.Jar == nil {
+		cloned := *optsMap.httpClient
+		optsMap.httpClient = &cloned
+	}
+	if optsMap.httpClient.Jar == nil {
+		if jar, jarErr := cookiejar.New(nil); jarErr == nil {
+			optsMap.httpClient.Jar = jar
+		}
 	}
 
-	player, err := NewPlayer()
+	player, err := newPlayerWithHTTPClient(optsMap.httpClient)
 	if err != nil {
 		return
 	}
@@ -403,13 +411,22 @@ func (p *Player) generatePlayerParams(id string, client *YoutubeClient) innertub
 	}
 }
 
-func getVisitorData() (out string, err error) {
+func getVisitorData(httpClient *http.Client) (out string, err error) {
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
 	uri, err := url.Parse(URLs.YTBase)
 	if err != nil {
 		return
 	}
 	uri.Path = path.Join(uri.Path, "/sw.js_data")
-	resp, err := http.Get(uri.String())
+	req, err := http.NewRequest(http.MethodGet, uri.String(), nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("User-Agent", Clients[defaultYoutubeClient].UserAgent)
+	req.AddCookie(&http.Cookie{Name: "SOCS", Value: "CAI"})
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return
 	}
@@ -417,6 +434,9 @@ func getVisitorData() (out string, err error) {
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return
+	}
+	if len(body) <= 6 {
+		return "", fmt.Errorf("unexpected visitor data response length: %d", len(body))
 	}
 
 	jsonData := body[6:]
