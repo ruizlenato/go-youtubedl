@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var defaultYoutubeClient = "ANDROID_VR"
+var defaultYoutubeClient = "VISIONOS"
 var ErrNoFormat = errors.New("no video format provided")
 
 type Client struct {
@@ -34,7 +34,10 @@ type YoutubeClient struct {
 	Name          string `json:"NAME"`
 	Version       string `json:"VERSION"`
 	UserAgent     string `json:"USER_AGENT,omitempty"`
+	DeviceMake    string `json:"DEVICE_MAKE,omitempty"`
 	DeviceModel   string `json:"DEVICE_MODEL,omitempty"`
+	OSName        string `json:"OS_NAME,omitempty"`
+	OSVersion     string `json:"OS_VERSION,omitempty"`
 	APIKey        string `json:"API_KEY,omitempty"`
 	APIVersion    string `json:"API_VERSION,omitempty"`
 	StaticVisitor string `json:"STATIC_VISITOR_ID,omitempty"`
@@ -68,14 +71,17 @@ type inntertubeContext struct {
 
 type innertubeClient struct {
 	HL                string `json:"hl"`
-	GL                string `json:"gl"`
+	GL                string `json:"gl,omitempty"`
 	ClientName        string `json:"clientName"`
 	ClientVersion     string `json:"clientVersion"`
 	AndroidSDKVersion int    `json:"androidSDKVersion,omitempty"`
 	UserAgent         string `json:"userAgent,omitempty"`
 	TimeZone          string `json:"timeZone"`
 	UTCOffset         int    `json:"utcOffsetMinutes"`
+	DeviceMake        string `json:"deviceMake,omitempty"`
 	DeviceModel       string `json:"deviceModel,omitempty"`
+	OSName            string `json:"osName,omitempty"`
+	OSVersion         string `json:"osVersion,omitempty"`
 	VisitorData       string `json:"visitorData,omitempty"`
 }
 
@@ -356,17 +362,26 @@ func (c *Client) VideoFromPlaylistEntryContext(ctx context.Context, entry *Playl
 }
 
 func (p *Player) generateInnertubeContext(client *YoutubeClient) inntertubeContext {
+	gl := "US"
+	visitorData := p.visitorData
+	if client.Name == "VISIONOS" {
+		gl = ""
+		visitorData = ""
+	}
 	return inntertubeContext{
 		Client: innertubeClient{
 			HL:                "en",
-			GL:                "US",
+			GL:                gl,
 			TimeZone:          "UTC",
+			DeviceMake:        client.DeviceMake,
 			DeviceModel:       client.DeviceModel,
+			OSName:            client.OSName,
+			OSVersion:         client.OSVersion,
 			ClientName:        client.Name,
 			ClientVersion:     client.Version,
 			AndroidSDKVersion: client.SDKVersion,
 			UserAgent:         client.UserAgent,
-			VisitorData:       p.visitorData,
+			VisitorData:       visitorData,
 		},
 	}
 }
@@ -394,17 +409,20 @@ func (p *Player) prepareInnertubePlaylistData(id string, continuation bool, clie
 func (p *Player) generatePlayerParams(id string, client *YoutubeClient) innertubeRequest {
 	context := p.generateInnertubeContext(client)
 
+	cpc := contentPlaybackContext{
+		HTML5Preference: "HTML5_PREF_WANTS",
+	}
+	if client.Name != "VISIONOS" {
+		cpc.SignatureTimestamp = p.sigTimestamp
+	}
+
 	return innertubeRequest{
 		VideoID:        id,
 		Context:        context,
 		ContentCheckOK: true,
 		RacyCheckOk:    true,
-		// Params:                   playerParams,
 		PlaybackContext: &playbackContext{
-			ContentPlaybackContext: contentPlaybackContext{
-				SignatureTimestamp: p.sigTimestamp,
-				// HTML5Preference: "HTML5_PREF_WANTS",
-			},
+			ContentPlaybackContext: cpc,
 		},
 	}
 }

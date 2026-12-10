@@ -30,6 +30,15 @@ var Clients = map[string]YoutubeClient{
 		DeviceModel: "Quest 3",
 		SDKVersion:  32,
 	},
+	"VISIONOS": {
+		Name:        "VISIONOS",
+		Version:     "1.02",
+		DeviceMake:  "Apple",
+		DeviceModel: "RealityDevice17,1",
+		OSName:      "visionOS",
+		OSVersion:   "26.5.23O471",
+		UserAgent:   "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+	},
 }
 
 var ClientNameIDs = map[string]string{
@@ -38,6 +47,7 @@ var ClientNameIDs = map[string]string{
 	"IOS":                            "5",
 	"TVHTML5_SIMPLY_EMBEDDED_PLAYER": "85",
 	"ANDROID_VR":                     "28",
+	"VISIONOS":                       "101",
 }
 
 var URLs = struct {

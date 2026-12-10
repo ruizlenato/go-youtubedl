@@ -53,6 +53,9 @@ func httpPost(ctx context.Context, url string, body any) (*http.Response, error)
 	req.Header.Set("X-Youtube-Client-Version", info.Client.Version)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	if info.Player != nil && info.Player.visitorData != "" {
+		req.Header.Set("X-Goog-Visitor-Id", info.Player.visitorData)
+	}
 
 	resp, err := httpDo(ctx, req)
 	if err != nil {
@@ -80,7 +83,7 @@ func httpDo(ctx context.Context, req *http.Request) (*http.Response, error) {
 	}
 
 	if strings.HasSuffix(req.URL.Host, "youtube.com") {
-		req.Header.Set("Origin", "https://youtube.com")
+		req.Header.Set("Origin", "https://www.youtube.com")
 		req.Header.Set("Sec-Fetch-Mode", "navigate")
 
 		consentID := strconv.Itoa(rand.Intn(899) + 100) //nolint:gosec
@@ -88,6 +91,12 @@ func httpDo(ctx context.Context, req *http.Request) (*http.Response, error) {
 		req.AddCookie(&http.Cookie{
 			Name:   "CONSENT",
 			Value:  "YES+cb.20210328-17-p0.en+FX+" + consentID,
+			Path:   "/",
+			Domain: ".youtube.com",
+		})
+		req.AddCookie(&http.Cookie{
+			Name:   "SOCS",
+			Value:  "CAI",
 			Path:   "/",
 			Domain: ".youtube.com",
 		})
