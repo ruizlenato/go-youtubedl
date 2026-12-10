@@ -26,11 +26,8 @@ type Client struct {
 	player     *Player
 	httpClient *http.Client
 
-	// MaxRoutines to use when downloading a video.
 	MaxRoutines int
-
-	// ChunkSize to use when downloading videos in chunks. Default is Size10Mb.
-	ChunkSize int64
+	ChunkSize   int64
 }
 
 type YoutubeClient struct {
@@ -565,7 +562,7 @@ func (c *Client) downloadChunked(ctx context.Context, req *http.Request, w *io.P
 				}
 
 				chunk := &chunks[chunkIndex]
-				err := c.downloadChunk(ctx, req.Clone(cancelCtx), chunk)
+				err := c.downloadChunk(cancelCtx, req.Clone(cancelCtx), chunk)
 				close(chunk.data)
 
 				if err != nil {
@@ -627,17 +624,22 @@ func (c *Client) downloadChunk(ctx context.Context, req *http.Request, chunk *ch
 }
 
 const (
-	Size1Kb  = 1024
-	Size1Mb  = Size1Kb * 1024
-	Size10Mb = Size1Mb * 10
+	Size1Kb           = 1024
+	Size1Mb           = Size1Kb * 1024
+	Size2Mb           = Size1Mb * 2
+	Size10Mb          = Size1Mb * 10
+	maxMediaChunkSize = Size2Mb
 )
 
 func (c *Client) getChunkSize() int64 {
+	size := int64(Size2Mb)
 	if c.ChunkSize > 0 {
-		return c.ChunkSize
+		size = c.ChunkSize
 	}
-
-	return Size10Mb
+	if size > maxMediaChunkSize {
+		return maxMediaChunkSize
+	}
+	return size
 }
 
 func (c *Client) getMaxRoutines(limit int) int {
