@@ -278,6 +278,7 @@ func (c *Client) GetVideoContext(ctx context.Context, id string, opts ...VideoOp
 		query.Add("v", id)
 		query.Add("bpctr", "9999999999")
 		query.Add("has_verified", "1")
+		uri.RawQuery = query.Encode()
 
 		html, err := httpGetBodyBytes(ctx, uri.String())
 		if err != nil {
@@ -287,7 +288,7 @@ func (c *Client) GetVideoContext(ctx context.Context, id string, opts ...VideoOp
 		return v, v.parseVideoPage(html)
 	}
 
-	return v, nil
+	return nil, err
 }
 
 // GetPlaylist fetches playlist metadata
