@@ -115,9 +115,12 @@ func newPlayerWithHTTPClient(httpClient *http.Client) (player *Player, err error
 	player.httpClient = httpClient
 	player.visitorData = visitorData
 
+	playerHTTP := *httpClient
+	playerHTTP.Jar = nil
+
 	uri.Path = path.Join(uri.Path, "/iframe_api")
 
-	resp, err := player.httpClient.Get(uri.String())
+	resp, err := playerHTTP.Get(uri.String())
 	if err != nil {
 		return
 	}
@@ -156,7 +159,7 @@ func newPlayerWithHTTPClient(httpClient *http.Client) (player *Player, err error
 	}
 	req.Header.Add("User-Agent", RandomUserAgent())
 
-	playerResp, err := player.httpClient.Do(req)
+	playerResp, err := playerHTTP.Do(req)
 	if err != nil {
 		return
 	}

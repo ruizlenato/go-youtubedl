@@ -5,13 +5,18 @@ var Clients = map[string]YoutubeClient{
 		Name:       "ANDROID",
 		Version:    "20.10.38",
 		UserAgent:  "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip",
+		OSName:     "Android",
+		OSVersion:  "11",
 		SDKVersion: 30,
 	},
 	"IOS": {
 		Name:        "IOS",
 		Version:     "21.02.3",
 		UserAgent:   "com.google.ios.youtube/21.02.3 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+		DeviceMake:  "Apple",
 		DeviceModel: "iPhone16,2",
+		OSName:      "iPhone",
+		OSVersion:   "18.3.2.22D82",
 	},
 	"TV_EMBEDDED": {
 		Name:    "TVHTML5_SIMPLY_EMBEDDED_PLAYER",

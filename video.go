@@ -91,7 +91,8 @@ func (v *Video) isVideoFromPageDownloadable(prData playerResponseData) error {
 }
 
 func (v *Video) isVideoDownloadable(prData playerResponseData, isVideoPage bool) error {
-	// Check if video is downloadable
+	lowerReason := strings.ToLower(prData.PlayabilityStatus.Reason)
+
 	switch prData.PlayabilityStatus.Status {
 	case "OK":
 		return nil
@@ -99,13 +100,18 @@ func (v *Video) isVideoDownloadable(prData playerResponseData, isVideoPage bool)
 		if strings.HasPrefix(prData.PlayabilityStatus.Reason, "This video is private") {
 			return ErrVideoPrivate
 		}
-		if strings.Contains(strings.ToLower(prData.PlayabilityStatus.Reason), "not a bot") {
+		if strings.Contains(lowerReason, "not a bot") {
 			return ErrBotCheck
 		}
 		return ErrLoginRequired
 	}
 
-	if !isVideoPage && !prData.PlayabilityStatus.PlayableInEmbed {
+	if strings.Contains(lowerReason, "not a bot") {
+		return ErrBotCheck
+	}
+
+	if !isVideoPage && !prData.PlayabilityStatus.PlayableInEmbed &&
+		(strings.Contains(lowerReason, "embed") || strings.Contains(lowerReason, "other websites")) {
 		return ErrNotPlayableInEmbed
 	}
 

@@ -82,7 +82,7 @@ func httpDo(ctx context.Context, req *http.Request) (*http.Response, error) {
 		req.Header.Set("User-Agent", client.UserAgent)
 	}
 
-	if strings.HasSuffix(req.URL.Host, "youtube.com") {
+	if strings.HasSuffix(req.URL.Host, "youtube.com") && !isCleanPlayerClient(client.Name) {
 		req.Header.Set("Origin", "https://www.youtube.com")
 		req.Header.Set("Sec-Fetch-Mode", "navigate")
 

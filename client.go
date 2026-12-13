@@ -74,7 +74,7 @@ type innertubeClient struct {
 	GL                string `json:"gl,omitempty"`
 	ClientName        string `json:"clientName"`
 	ClientVersion     string `json:"clientVersion"`
-	AndroidSDKVersion int    `json:"androidSDKVersion,omitempty"`
+	AndroidSDKVersion int    `json:"androidSdkVersion,omitempty"`
 	UserAgent         string `json:"userAgent,omitempty"`
 	TimeZone          string `json:"timeZone"`
 	UTCOffset         int    `json:"utcOffsetMinutes"`
@@ -248,6 +248,7 @@ func (c *Client) GetVideoContext(ctx context.Context, id string, opts ...VideoOp
 	if client.APIKey != "" {
 		query := uri.Query()
 		query.Add("key", client.APIKey)
+		uri.RawQuery = query.Encode()
 	}
 
 	ctx = context.WithValue(ctx, contextKey("info"), contextInfo{
@@ -339,6 +340,7 @@ func (c *Client) GetPlaylistContext(ctx context.Context, uri string, opts ...Vid
 	if client.APIKey != "" {
 		query := baseURI.Query()
 		query.Add("key", client.APIKey)
+		baseURI.RawQuery = query.Encode()
 	}
 
 	data := c.player.prepareInnertubePlaylistData(id, false, &client)
@@ -406,25 +408,36 @@ func (p *Player) prepareInnertubePlaylistData(id string, continuation bool, clie
 	}
 }
 
+func isCleanPlayerClient(name string) bool {
+	switch name {
+	case "VISIONOS", "IOS", "ANDROID", "ANDROID_VR":
+		return true
+	default:
+		return false
+	}
+}
+
 func (p *Player) generatePlayerParams(id string, client *YoutubeClient) innertubeRequest {
 	context := p.generateInnertubeContext(client)
 
-	cpc := contentPlaybackContext{
-		HTML5Preference: "HTML5_PREF_WANTS",
-	}
-	if client.Name != "VISIONOS" {
-		cpc.SignatureTimestamp = p.sigTimestamp
-	}
-
-	return innertubeRequest{
+	req := innertubeRequest{
 		VideoID:        id,
 		Context:        context,
 		ContentCheckOK: true,
 		RacyCheckOk:    true,
-		PlaybackContext: &playbackContext{
-			ContentPlaybackContext: cpc,
-		},
 	}
+
+	if !isCleanPlayerClient(client.Name) {
+		cpc := contentPlaybackContext{
+			HTML5Preference:    "HTML5_PREF_WANTS",
+			SignatureTimestamp: p.sigTimestamp,
+		}
+		req.PlaybackContext = &playbackContext{
+			ContentPlaybackContext: cpc,
+		}
+	}
+
+	return req
 }
 
 func getVisitorData(httpClient *http.Client) (out string, err error) {
@@ -440,7 +453,7 @@ func getVisitorData(httpClient *http.Client) (out string, err error) {
 	if err != nil {
 		return
 	}
-	req.Header.Set("User-Agent", Clients[defaultYoutubeClient].UserAgent)
+	req.Header.Set("User-Agent", Clients["VISIONOS"].UserAgent)
 	req.AddCookie(&http.Cookie{Name: "SOCS", Value: "CAI"})
 	resp, err := httpClient.Do(req)
 	if err != nil {
@@ -598,10 +611,14 @@ func (c *Client) downloadChunked(ctx context.Context, req *http.Request, w *io.P
 			case <-cancelCtx.Done():
 				abort(context.Canceled)
 				return
-			case data := <-chunks[i].data:
+			case data, ok := <-chunks[i].data:
+				if !ok {
+					return
+				}
 				_, err := w.Write(data)
 				if err != nil {
 					abort(err)
+					return
 				}
 			}
 		}
